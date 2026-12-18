@@ -15,6 +15,7 @@ const V = { tab: "shop", cat: "Semua", q: "", sort: "pop", auth: "login", msg: "
 const bg = e => `hsl(${[...e].reduce((a, c) => a + c.codePointAt(0), 0) % 360} 75% 88%)`;
 const avg = p => p.reviews?.length ? p.reviews.reduce((a, r) => a + r.rating, 0) / p.reviews.length : 0;
 const stars = p => p.reviews?.length ? `★ ${avg(p).toFixed(1)} (${p.reviews.length})` : "Belum ada nilai";
+const discountPct = p => p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2400) }
 const openS = h => { $("#sheet").innerHTML = h; $("#bg").classList.add("open") };
 const closeS = () => { $("#bg").classList.remove("open"); V.sheet = "" };
@@ -33,7 +34,7 @@ async function setSession(s) {
   await Promise.all([loadP(), loadO()]); render();
 }
 const visual = p => p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : `<span>${p.emoji || "📦"}</span>`;
-const card = p => `<div class="card"><div class="pic" data-a="det" data-id="${p.id}">${visual(p)}</div><div class="info"><div class="name" data-a="det" data-id="${p.id}">${esc(p.name)}</div><div class="price">${rp(p.price)}${p.old_price ? `<span class="old">${rp(p.old_price)}</span>` : ""}</div><div class="meta">${stars(p)} · ${p.sold} terjual</div><div class="meta">🏬 ${esc(p.profiles?.shop)} · stok ${p.stock}</div><button class="add" data-a="add" data-id="${p.id}" ${p.stock ? "" : "disabled"}>${p.stock ? "+ Keranjang" : "Stok habis"}</button></div></div>`;
+const card = p => `<div class="card"><div class="pic" data-a="det" data-id="${p.id}">${visual(p)}</div><div class="info"><div class="name" data-a="det" data-id="${p.id}">${esc(p.name)}</div><div class="price">${rp(p.price)}${p.old_price > p.price ? `<span class="old">${rp(p.old_price)}</span><span class="discount-tag">-${discountPct(p)}%</span>` : ""}</div><div class="meta">${stars(p)} · ${p.sold} terjual</div><div class="meta">🏬 ${esc(p.profiles?.shop)} · stok ${p.stock}</div><button class="add" data-a="add" data-id="${p.id}" ${p.stock ? "" : "disabled"}>${p.stock ? "+ Keranjang" : "Stok habis"}</button></div></div>`;
 const steps = st => { const i = ["dikemas", "dikirim", "selesai"].indexOf(st); return `<div class="steps">${["Dikemas", "Dikirim", "Selesai"].map((s, k) => `<div class="step ${k <= i ? "on" : ""}"><i></i>${s}</div>`).join("")}</div>` };
 
 function render() {
@@ -61,7 +62,7 @@ function ordV() {
 }
 function authV() {
   const reg = V.auth === "reg";
-  return `${V.msg ? `<div class="box bad">${esc(V.msg)}</div>` : ""}<div class="box"><b>${reg ? "Daftar akun" : "Masuk"}</b>${reg ? `<label for="rn">Nama</label><input id="rn"><label for="rr">Daftar sebagai</label><select id="rr"><option value="buyer">Pembeli</option><option value="seller">Penjual</option></select><label for="rsh">Nama toko (khusus penjual)</label><input id="rsh">` : ""}<label for="ae">Email</label><input id="ae" type="email" autocomplete="username"><label for="ap">Kata sandi (min. 6 karakter)</label><input id="ap" type="password" autocomplete="${reg ? "new-password" : "current-password"}"><button class="cta" data-a="${reg ? "signup" : "login"}">${reg ? "Daftar" : "Masuk"}</button><button class="btn ghost" data-a="auth" data-id="${reg ? "login" : "reg"}">${reg ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}</button></div>`;
+  return `${V.msg ? `<div class="box bad">${esc(V.msg)}</div>` : ""}<div class="box"><b>${reg ? "Daftar akun" : "Masuk"}</b>${reg ? `<label for="rn">Nama</label><input id="rn"><label for="rr">Daftar sebagai</label><select id="rr"><option value="buyer">Pembeli</option><option value="seller">Penjual</option></select><div id="shopField" hidden><label for="rsh">Nama toko</label><input id="rsh" placeholder="Nama toko kamu"></div>` : ""}<label for="ae">Email</label><input id="ae" type="email" autocomplete="username"><label for="ap">Kata sandi (min. 6 karakter)</label><input id="ap" type="password" autocomplete="${reg ? "new-password" : "current-password"}"><button class="cta" data-a="${reg ? "signup" : "login"}">${reg ? "Daftar" : "Masuk"}</button><button class="btn ghost" data-a="auth" data-id="${reg ? "login" : "reg"}">${reg ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}</button></div>`;
 }
 function accV() {
   if (!U) return authV();
@@ -73,7 +74,7 @@ function sellV() {
   const mine = P.filter(p => p.seller_id === U.id), so = O.filter(o => o.order_items.some(i => i.seller_id === U.id));
   const rev = so.filter(o => o.status === "selesai").reduce((a, o) => a + o.order_items.filter(i => i.seller_id === U.id).reduce((b, i) => b + i.price * i.qty, 0), 0);
   return `<h3>Dashboard toko</h3><div class="box"><div class="meta">${mine.length} produk · ${so.length} pesanan · ${mine.reduce((a, p) => a + p.sold, 0)} terjual</div><div class="sum"><span>Penghasilan (pesanan selesai)</span><b>${rp(rev)}</b></div></div>
-  <div class="box"><b>Tambah produk</b><label for="fn">Nama produk</label><input id="fn"><label for="fc">Kategori</label><select id="fc">${CATS.slice(1).map(c => `<option>${c}</option>`).join("")}</select><label for="fp">Harga jual (Rp)</label><input id="fp" type="number" min="1" inputmode="numeric"><label for="fo">Harga coret (opsional)</label><input id="fo" type="number" min="0" inputmode="numeric"><label for="fs">Stok</label><input id="fs" type="number" min="0" value="10" inputmode="numeric"><label for="fphoto">Foto produk (JPG, PNG, WebP · maks. 5 MB)</label><input id="fphoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="photoPreview" class="photo-preview"><span>Pratinjau foto akan tampil di sini.</span></div><div class="msg ${V.msg2.startsWith("✓") ? "ok" : "bad"}">${esc(V.msg2)}</div><button type="button" class="cta" data-a="addp">Tambah produk</button></div>
+  <div class="box"><b>Tambah produk</b><label for="fn">Nama produk</label><input id="fn"><label for="fc">Kategori</label><select id="fc">${CATS.slice(1).map(c => `<option>${c}</option>`).join("")}</select><label for="fp">Harga jual (Rp)</label><input id="fp" type="number" min="1" inputmode="numeric"><label for="fd">Diskon (%) (opsional, kosongkan jika tidak diskon)</label><input id="fd" type="number" min="1" max="90" placeholder="Contoh: 20" inputmode="numeric"><label for="fs">Stok</label><input id="fs" type="number" min="0" value="10" inputmode="numeric"><label for="fphoto">Foto produk (JPG, PNG, WebP · maks. 5 MB)</label><input id="fphoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="photoPreview" class="photo-preview"><span>Pratinjau foto akan tampil di sini.</span></div><div class="msg ${V.msg2.startsWith("✓") ? "ok" : "bad"}">${esc(V.msg2)}</div><button type="button" class="cta" data-a="addp">Tambah produk</button></div>
   <h3>Produk saya</h3>${mine.length ? mine.map(p => `<div class="row"><div class="product-thumb">${visual(p)}</div><div class="grow"><div>${esc(p.name)}</div><div class="meta">${stars(p)} · ubah harga (Rp) dan stok</div><div style="display:flex;gap:6px;margin-top:4px"><input type="number" min="1" value="${p.price}" data-ed="price" data-id="${p.id}" aria-label="Harga" style="width:60%"><input type="number" min="0" value="${p.stock}" data-ed="stock" data-id="${p.id}" aria-label="Stok" style="width:35%"></div></div><button class="x" data-a="delp" data-id="${p.id}" aria-label="Hapus produk">🗑</button></div>`).join("") : `<div class="empty">Belum ada produk.</div>`}
   <h3>Pesanan masuk</h3>${so.length ? so.map(o => `<div class="box"><div class="sum"><b>#${o.id}</b><span class="${o.status === "selesai" ? "ok" : ""}">${ST[o.status]}</span></div>${o.order_items.filter(i => i.seller_id === U.id).map(i => `<div class="meta">${i.image_url ? `<img class="order-thumb" src="${esc(i.image_url)}" alt="${esc(i.name)}">` : ""} ${esc(i.name)} ×${i.qty} · ${rp(i.price * i.qty)}</div>`).join("")}<div class="meta">Kirim ke: ${esc(o.address)} (${esc(o.shipping)})</div>${o.status === "dikemas" ? `<button class="cta" data-a="sship" data-id="${o.id}">Kirim pesanan</button>` : ""}${o.status === "dikirim" ? `<div class="meta">Menunggu pembeli konfirmasi diterima.</div>` : ""}</div>`).join("") : `<div class="empty">Belum ada pesanan masuk.</div>`}`;
 }
@@ -151,15 +152,16 @@ const A = {
     if (await run(sb.from("reviews").insert({ order_item_id: +iid, product_id: +pid, user_id: U.id, rating: V.rs, comment: $("#rt").value.trim() || "Tanpa komentar" }), "Terima kasih atas penilaianmu")) { closeS(); reload() }
   },
   async addp() {
-    const name = $("#fn").value.trim(), price = +$("#fp").value, old = +$("#fo").value, stock = Math.max(0, Math.floor(+$("#fs").value || 0)), file = $("#fphoto").files[0];
+    const name = $("#fn").value.trim(), price = +$("#fp").value, discount = +$("#fd").value || 0, stock = Math.max(0, Math.floor(+$("#fs").value || 0)), file = $("#fphoto").files[0];
     if (!name || price <= 0 || !file) { V.msg2 = "Isi nama, harga, dan pilih foto produk."; const m = document.querySelector(".box .msg"); if (m) m.textContent = V.msg2; return }
+    if (discount < 0 || discount > 90) { V.msg2 = "Diskon harus antara 1 sampai 90 persen."; const m = document.querySelector(".box .msg"); if (m) m.textContent = V.msg2; return }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { V.msg2 = "Foto harus JPG, PNG, atau WebP dan maksimal 5 MB."; const m = document.querySelector(".box .msg"); if (m) m.textContent = V.msg2; return }
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = `${U.id}/${crypto.randomUUID()}.${ext}`;
     const { error: uploadError } = await sb.storage.from("product-images").upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
     if (uploadError) { V.msg2 = `Gagal mengunggah foto: ${uploadError.message}`; const m = document.querySelector(".box .msg"); if (m) m.textContent = V.msg2; return }
     const { data: photoData } = sb.storage.from("product-images").getPublicUrl(path);
-    const { error } = await sb.from("products").insert({ seller_id: U.id, name, category: $("#fc").value, price, old_price: old > price ? old : Math.round(price * 1.25), stock, image_url: photoData.publicUrl });
+    const { error } = await sb.from("products").insert({ seller_id: U.id, name, category: $("#fc").value, price, old_price: discount > 0 ? Math.round(price / (1 - discount / 100)) : null, stock, image_url: photoData.publicUrl });
     if (error) { await sb.storage.from("product-images").remove([path]); V.msg2 = `Gagal menyimpan produk: ${error.message}`; const m = document.querySelector(".box .msg"); if (m) m.textContent = V.msg2; return }
     V.msg2 = "✓ Produk ditambahkan dan fotonya sudah tampil di Belanja."; await loadP(); render(); toast("Produk dan foto berhasil ditambahkan.");
   },
@@ -187,6 +189,7 @@ document.addEventListener("click", e => {
 document.addEventListener("change", async e => {
   const t = e.target;
   if (t.id === "fphoto") { const preview = $("#photoPreview"), file = t.files?.[0]; if (preview) { if (!file) preview.innerHTML = "<span>Pratinjau foto akan tampil di sini.</span>"; else if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) preview.innerHTML = "<span>Foto harus JPG, PNG, atau WebP dan maksimal 5 MB.</span>"; else preview.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Pratinjau foto produk">`; } V.msg2 = ""; const m = document.querySelector(".box .msg"); if (m) m.textContent = ""; }
+  else if (t.id === "rr") { const field = $("#shopField"); if (field) field.hidden = t.value !== "seller"; }
   else if (t.id === "sort") { V.sort = t.value; render() }
   else if (t.id === "ship") { V.ship = t.value; cartS() }
   else if (t.id === "pay") V.pay = t.value;
