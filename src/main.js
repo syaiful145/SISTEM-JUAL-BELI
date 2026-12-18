@@ -96,12 +96,28 @@ const A = {
   close: closeS,
   cat(id) { V.cat = id; render() },
   auth(id) { V.auth = id; V.msg = ""; render() },
-  async login() { const { error } = await sb.auth.signInWithPassword({ email: $("#ae").value.trim(), password: $("#ap").value }); if (error) { V.msg = "Email atau kata sandi salah."; render() } },
+  async login() {
+    const email = $("#ae").value.trim(), password = $("#ap").value;
+    if (!email || !password) { V.msg = "Masukkan email dan kata sandi."; render(); return }
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) { V.msg = error.message; render(); return }
+    V.msg = "";
+    await setSession(data.session);
+  },
   async signup() {
     const name = $("#rn").value.trim(), email = $("#ae").value.trim(), password = $("#ap").value, role = $("#rr").value, shop = $("#rsh").value.trim();
-    if (!name || password.length < 6 || (role === "seller" && !shop)) { V.msg = "Lengkapi nama, kata sandi (min. 6 karakter), dan nama toko untuk penjual."; render(); return }
+    if (!name || !email || password.length < 6 || (role === "seller" && !shop)) { V.msg = "Lengkapi nama, email, kata sandi (min. 6 karakter), dan nama toko untuk penjual."; render(); return }
     const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name, role, shop } } });
-    V.msg = error ? error.message : data.session ? "" : "Akun dibuat. Cek email untuk konfirmasi, lalu masuk."; if (!data?.session) V.auth = "login"; render();
+    if (error) { V.msg = error.message; render(); return }
+    if (data.session) {
+      V.msg = "";
+      await setSession(data.session);
+      toast("Pendaftaran berhasil. Akun siap digunakan.");
+      return;
+    }
+    V.msg = "Pendaftaran diterima, tetapi Supabase belum memberikan sesi login. Pastikan Confirm email di Authentication → Sign In / Providers → Email sudah OFF. Akun yang dibuat sebelum pengaturan dimatikan mungkin tetap perlu dikonfirmasi atau didaftarkan ulang.";
+    V.auth = "login";
+    render();
   },
   async logout() { await sb.auth.signOut() },
   async det(id) {
