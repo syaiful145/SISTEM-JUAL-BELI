@@ -73,7 +73,7 @@ function sellV() {
   const mine = P.filter(p => p.seller_id === U.id), so = O.filter(o => o.order_items.some(i => i.seller_id === U.id));
   const rev = so.filter(o => o.status === "selesai").reduce((a, o) => a + o.order_items.filter(i => i.seller_id === U.id).reduce((b, i) => b + i.price * i.qty, 0), 0);
   return `<h3>Dashboard toko</h3><div class="box"><div class="meta">${mine.length} produk · ${so.length} pesanan · ${mine.reduce((a, p) => a + p.sold, 0)} terjual</div><div class="sum"><span>Penghasilan (pesanan selesai)</span><b>${rp(rev)}</b></div></div>
-  <div class="box"><b>Tambah produk</b><label for="fn">Nama produk</label><input id="fn"><label for="fc">Kategori</label><select id="fc">${CATS.slice(1).map(c => `<option>${c}</option>`).join("")}</select><label for="fp">Harga jual (Rp)</label><input id="fp" type="number" min="1" inputmode="numeric"><label for="fo">Harga coret (opsional)</label><input id="fo" type="number" min="0" inputmode="numeric"><label for="fs">Stok</label><input id="fs" type="number" min="0" value="10" inputmode="numeric"><label for="fphoto">Foto produk (JPG, PNG, WebP · maks. 5 MB)</label><input id="fphoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="photoPreview" class="photo-preview"><span>Pratinjau foto akan tampil di sini.</span></div><div class="msg ${V.msg2.startsWith("✓") ? "ok" : "bad"}">${esc(V.msg2)}</div><button class="cta" data-a="addp">Tambah produk</button></div>
+  <div class="box"><b>Tambah produk</b><label for="fn">Nama produk</label><input id="fn"><label for="fc">Kategori</label><select id="fc">${CATS.slice(1).map(c => `<option>${c}</option>`).join("")}</select><label for="fp">Harga jual (Rp)</label><input id="fp" type="number" min="1" inputmode="numeric"><label for="fo">Harga coret (opsional)</label><input id="fo" type="number" min="0" inputmode="numeric"><label for="fs">Stok</label><input id="fs" type="number" min="0" value="10" inputmode="numeric"><label for="fphoto">Foto produk (JPG, PNG, WebP · maks. 5 MB)</label><input id="fphoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="photoPreview" class="photo-preview"><span>Pratinjau foto akan tampil di sini.</span></div><div class="msg ${V.msg2.startsWith("✓") ? "ok" : "bad"}">${esc(V.msg2)}</div><button type="button" class="cta" data-a="addp">Tambah produk</button></div>
   <h3>Produk saya</h3>${mine.length ? mine.map(p => `<div class="row"><div class="product-thumb">${visual(p)}</div><div class="grow"><div>${esc(p.name)}</div><div class="meta">${stars(p)} · ubah harga (Rp) dan stok</div><div style="display:flex;gap:6px;margin-top:4px"><input type="number" min="1" value="${p.price}" data-ed="price" data-id="${p.id}" aria-label="Harga" style="width:60%"><input type="number" min="0" value="${p.stock}" data-ed="stock" data-id="${p.id}" aria-label="Stok" style="width:35%"></div></div><button class="x" data-a="delp" data-id="${p.id}" aria-label="Hapus produk">🗑</button></div>`).join("") : `<div class="empty">Belum ada produk.</div>`}
   <h3>Pesanan masuk</h3>${so.length ? so.map(o => `<div class="box"><div class="sum"><b>#${o.id}</b><span class="${o.status === "selesai" ? "ok" : ""}">${ST[o.status]}</span></div>${o.order_items.filter(i => i.seller_id === U.id).map(i => `<div class="meta">${i.image_url ? `<img class="order-thumb" src="${esc(i.image_url)}" alt="${esc(i.name)}">` : ""} ${esc(i.name)} ×${i.qty} · ${rp(i.price * i.qty)}</div>`).join("")}<div class="meta">Kirim ke: ${esc(o.address)} (${esc(o.shipping)})</div>${o.status === "dikemas" ? `<button class="cta" data-a="sship" data-id="${o.id}">Kirim pesanan</button>` : ""}${o.status === "dikirim" ? `<div class="meta">Menunggu pembeli konfirmasi diterima.</div>` : ""}</div>`).join("") : `<div class="empty">Belum ada pesanan masuk.</div>`}`;
 }
@@ -165,7 +165,25 @@ const A = {
   },
   async delp(id) { if (await run(sb.from("products").delete().eq("id", +id))) { await loadP(); render() } }
 };
-document.addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t && A[t.dataset.a]) { A[t.dataset.a](t.dataset.id); return } if (e.target.id === "bg") closeS() });
+document.addEventListener("click", e => {
+  const t = e.target instanceof Element ? e.target.closest("[data-a]") : null;
+  if (!t) { if (e.target?.id === "bg") closeS(); return; }
+  const action = A[t.dataset.a];
+  if (typeof action !== "function") return;
+  e.preventDefault();
+  try {
+    const result = action(t.dataset.id);
+    if (result && typeof result.catch === "function") result.catch(err => {
+      console.error("Aksi Tokoku gagal:", err);
+      toast("Terjadi kesalahan: " + (err?.message || "silakan coba lagi"));
+      const msg = document.querySelector(".box .msg");
+      if (msg) msg.textContent = "Terjadi kesalahan: " + (err?.message || "silakan coba lagi");
+    });
+  } catch (err) {
+    console.error("Aksi Tokoku gagal:", err);
+    toast("Terjadi kesalahan: " + (err?.message || "silakan coba lagi"));
+  }
+});
 document.addEventListener("change", async e => {
   const t = e.target;
   if (t.id === "fphoto") { const preview = $("#photoPreview"), file = t.files?.[0]; if (preview) { if (!file) preview.innerHTML = "<span>Pratinjau foto akan tampil di sini.</span>"; else if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) preview.innerHTML = "<span>Foto harus JPG, PNG, atau WebP dan maksimal 5 MB.</span>"; else preview.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Pratinjau foto produk">`; } V.msg2 = ""; const m = document.querySelector(".box .msg"); if (m) m.textContent = ""; }
