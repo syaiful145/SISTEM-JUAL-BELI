@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tokoku – Marketplace</title>
+</head>
+<body>
+<header>
+  <span class="logo">Tokoku</span>
+  <input class="search" id="q" type="search" placeholder="Cari produk di Tokoku" aria-label="Cari produk">
+  <button class="cartbtn" data-a="cart" aria-label="Buka keranjang">🛒<span class="badge" id="badge">0</span></button>
+</header>
+<main id="m"></main>
+<nav class="tabs">
+  <button data-a="tab" data-id="shop">Belanja</button>
+  <button data-a="tab" data-id="orders">Pesanan</button>
+  <button data-a="tab" data-id="acc">Akun</button>
+</nav>
+<div class="sheet-bg" id="bg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
